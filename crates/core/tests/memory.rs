@@ -405,6 +405,26 @@ fn clearing_history_forgets_the_conversation_without_summarising_it() {
 }
 
 #[test]
+fn the_summary_request_gets_only_the_last_12000_characters() {
+    let mut h = Harness::new();
+    h.chat.will_reply("The end of the answer.");
+    h.type_text(&format!("BEGINNING {} MIDDLE", "x".repeat(20_000)));
+
+    h.clock.advance(FIVE_MINUTES);
+    h.chat.will_reply("Summary: Long.\nTags: a");
+    h.tick();
+
+    let request = h.chat.last_request();
+    let sent = &request.last().unwrap().content;
+    assert_eq!(sent.chars().count(), 12_000);
+    assert!(
+        sent.ends_with("Assistant: The end of the answer."),
+        "{sent}"
+    );
+    assert!(!sent.contains("BEGINNING"));
+}
+
+#[test]
 fn summary_tags_are_deduplicated_and_capped_at_ten() {
     let mut h = Harness::new();
     h.chat.will_reply("Hello.").will_reply(

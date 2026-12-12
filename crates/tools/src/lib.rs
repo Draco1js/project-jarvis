@@ -138,18 +138,7 @@ impl Actions for SystemActions {
             }
             Action::OpenRecentFile(folder) => {
                 let dir = folder_path(*folder).ok_or("that folder does not exist here")?;
-                let file = files::newest_file(&dir).ok_or("there are no files in that folder")?;
-                let name = file.file_name().unwrap_or_default().to_string_lossy();
-                if files::is_runnable(&file) {
-                    // Never run a program on a voice command: show the folder.
-                    open::that_detached(&dir)
-                        .map_err(|e| format!("could not open the folder: {e}"))?;
-                    return Ok(format!(
-                        "{name} is a program, so I opened its folder instead of running it"
-                    ));
-                }
-                open::that_detached(&file).map_err(|e| format!("could not open the file: {e}"))?;
-                Ok(format!("opened {name}"))
+                files::open_recent(&dir, &mut |path| open::that_detached(path))
             }
             Action::Volume(change) => platform::volume(*change),
             Action::Media(key) => platform::media(*key),

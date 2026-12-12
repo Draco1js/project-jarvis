@@ -115,6 +115,35 @@ fn a_browser_without_private_mode_opens_normally_and_says_so_once() {
 }
 
 #[test]
+fn a_failed_open_gives_no_private_notice_and_does_not_use_it_up() {
+    let mut h = Harness::new();
+    h.actions.use_browser(BrowserKind::Safari, "Safari");
+    h.actions.will_return(Err("browser missing"));
+    h.chat
+        .will_call("open_url", json!({"url": "example.com"}))
+        .will_reply("That failed.")
+        .will_call("open_url", json!({"url": "example.com"}))
+        .will_reply("Opened.");
+
+    let failed = h.type_text("Open example.com");
+    assert_eq!(
+        failed.last(),
+        Some(&Output::Reply("That failed.".into())),
+        "no notice after a failed open"
+    );
+    assert!(h.chat.last_tool_results()[0].starts_with("Failed"));
+
+    let worked = h.type_text("Try again");
+    let Some(Output::Reply(worked)) = worked.last() else {
+        panic!("no reply");
+    };
+    assert!(
+        worked.contains("Safari can't open private windows"),
+        "the notice was used up by the failed open: {worked}"
+    );
+}
+
+#[test]
 fn urls_open_in_a_private_window_with_https_added_when_missing() {
     let mut h = Harness::new();
     h.chat

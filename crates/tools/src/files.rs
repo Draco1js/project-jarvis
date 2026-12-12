@@ -83,3 +83,22 @@ pub fn newest_file(dir: &Path) -> Option<PathBuf> {
     }
     best.map(|(_, p)| p)
 }
+
+/// Open the newest file in `dir` with `open`. A program or script is never
+/// run: its folder is opened instead. Returns what to tell the user.
+pub fn open_recent(
+    dir: &Path,
+    open: &mut dyn FnMut(&Path) -> std::io::Result<()>,
+) -> Result<String, String> {
+    let file = newest_file(dir).ok_or("there are no files in that folder")?;
+    let name = file.file_name().unwrap_or_default().to_string_lossy();
+    if is_runnable(&file) {
+        // Never run a program on a voice command: show the folder.
+        open(dir).map_err(|e| format!("could not open the folder: {e}"))?;
+        return Ok(format!(
+            "{name} is a program, so I opened its folder instead of running it"
+        ));
+    }
+    open(&file).map_err(|e| format!("could not open the file: {e}"))?;
+    Ok(format!("opened {name}"))
+}
