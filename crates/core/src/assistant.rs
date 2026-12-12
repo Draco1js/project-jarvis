@@ -265,6 +265,9 @@ fn describe(error: &ChatError) -> String {
         ChatError::InvalidKey => {
             "Gemini: the key was rejected. Check JARVIS_GEMINI_API_KEY.".into()
         }
+        ChatError::OutOfCredits => "Your Gemini credits are used up. Check billing in Google \
+AI Studio."
+            .into(),
         ChatError::RateLimited {
             retry_after: Some(wait),
         } => format!(

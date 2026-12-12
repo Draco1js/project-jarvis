@@ -210,9 +210,13 @@ impl ChatProvider for OpenAiChat {
         match status {
             200..=299 => parse_reply(&body),
             401 | 403 => Err(ChatError::InvalidKey),
-            400 if body.contains("API key not valid") || body.contains("API_KEY_INVALID") => {
+            400 if body.contains("API key not valid")
+                || body.contains("API_KEY_INVALID")
+                || body.contains("Please pass a valid API key") =>
+            {
                 Err(ChatError::InvalidKey)
             }
+            402 => Err(ChatError::OutOfCredits),
             429 => Err(ChatError::RateLimited {
                 retry_after: retry_after_header.or_else(|| retry_delay(&body)),
             }),

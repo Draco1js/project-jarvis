@@ -122,6 +122,7 @@ fn chat_failure_is_shown_but_not_spoken_or_kept() {
     let cases = [
         (ChatError::MissingKey, "JARVIS_GEMINI_API_KEY"),
         (ChatError::InvalidKey, "key was rejected"),
+        (ChatError::OutOfCredits, "credits are used up"),
         (ChatError::RateLimited { retry_after: None }, "rate limit"),
         (ChatError::Server { status: 503 }, "503"),
         (ChatError::Timeout, "too long"),

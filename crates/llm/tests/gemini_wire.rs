@@ -99,6 +99,18 @@ fn gemini_bad_key_400_means_the_key_is_invalid() {
 }
 
 #[test]
+fn gemini_please_pass_a_valid_key_400_means_the_key_is_invalid() {
+    let body = r#"[{"error":{"code":400,"message":"Please pass a valid API key","status":"INVALID_ARGUMENT"}}]"#;
+    assert_eq!(reply_to(400, &[], body), Err(ChatError::InvalidKey));
+}
+
+#[test]
+fn gemini_402_means_the_credits_are_used_up() {
+    let body = r#"[{"error":{"code":402,"message":"Your prepayment credits are depleted. Please go to AI Studio at https://ai.studio/projects to manage your project and billing.","status":"RESOURCE_EXHAUSTED"}}]"#;
+    assert_eq!(reply_to(402, &[], body), Err(ChatError::OutOfCredits));
+}
+
+#[test]
 fn rate_limit_reports_the_retry_after_header() {
     let body = json!({"error": {"code": 429, "message": "Resource exhausted"}}).to_string();
     assert_eq!(

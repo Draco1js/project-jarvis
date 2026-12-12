@@ -85,6 +85,8 @@ pub enum ChatError {
     MissingKey,
     /// The provider rejected the key.
     InvalidKey,
+    /// The account has no credits left (HTTP 402); billing needs attention.
+    OutOfCredits,
     /// Rate-limited. `retry_after` is the reset time the provider gave, if any.
     RateLimited { retry_after: Option<Duration> },
     /// The provider answered with a server error (5xx, including 524).
