@@ -6,6 +6,7 @@
 
 pub mod logs;
 pub mod memory;
+pub mod migrate;
 pub mod reminders;
 
 use std::path::PathBuf;

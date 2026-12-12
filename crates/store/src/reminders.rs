@@ -14,17 +14,9 @@ pub struct SqliteReminders {
 impl SqliteReminders {
     /// Open (or create) the database at `path` and its reminders table.
     pub fn open(path: &Path) -> rusqlite::Result<Self> {
-        let db = Connection::open(path)?;
+        let mut db = Connection::open(path)?;
         db.busy_timeout(Duration::from_secs(5))?;
-        // AUTOINCREMENT so an id the user heard is never given to a new one.
-        db.execute_batch(
-            "CREATE TABLE IF NOT EXISTS reminders (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                kind TEXT NOT NULL,
-                text TEXT NOT NULL,
-                due_ms INTEGER NOT NULL
-            );",
-        )?;
+        crate::migrate::migrate(&mut db)?;
         Ok(Self { db })
     }
 }

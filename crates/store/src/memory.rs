@@ -17,42 +17,6 @@ pub fn default_notes_dir() -> Option<PathBuf> {
     dirs::document_dir().map(|dir| dir.join("Jarvis Notes"))
 }
 
-const SCHEMA_VERSION: i64 = 1;
-
-const SCHEMA: &str = "
-CREATE TABLE conversations (
-    id INTEGER PRIMARY KEY,
-    started_ms INTEGER NOT NULL,
-    ended_ms INTEGER,
-    summary TEXT NOT NULL DEFAULT '',
-    tags TEXT NOT NULL DEFAULT ''
-);
-CREATE TABLE messages (
-    id INTEGER PRIMARY KEY,
-    conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
-    at_ms INTEGER NOT NULL,
-    role TEXT NOT NULL,
-    content TEXT NOT NULL
-);
-CREATE INDEX messages_by_conversation ON messages(conversation_id);
-CREATE TABLE notes (
-    id INTEGER PRIMARY KEY,
-    path TEXT NOT NULL UNIQUE,
-    modified_ms INTEGER NOT NULL,
-    at_ms INTEGER NOT NULL,
-    summary TEXT NOT NULL,
-    tags TEXT NOT NULL
-);
-CREATE VIRTUAL TABLE memory_fts USING fts5(
-    kind UNINDEXED,
-    item UNINDEXED,
-    body,
-    summary,
-    tags,
-    tokenize = 'porter unicode61'
-);
-";
-
 const CONVERSATION: &str = "conversation";
 const NOTE: &str = "note";
 
@@ -92,16 +56,7 @@ impl SqliteStore {
 
     fn migrate(&mut self) -> rusqlite::Result<()> {
         self.db.pragma_update(None, "foreign_keys", true)?;
-        let version: i64 = self
-            .db
-            .pragma_query_value(None, "user_version", |r| r.get(0))?;
-        if version < 1 {
-            let tx = self.db.transaction()?;
-            tx.execute_batch(SCHEMA)?;
-            tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
-            tx.commit()?;
-        }
-        Ok(())
+        crate::migrate::migrate(&mut self.db)
     }
 
     /// A conversation still open at start was cut off by a crash or a kill:
