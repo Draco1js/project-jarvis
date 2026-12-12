@@ -13,20 +13,14 @@ use jarvis_core::{
 use jarvis_llm::OpenAiChat;
 use jarvis_store::memory::{SqliteStore, default_notes_dir};
 use jarvis_store::reminders::SqliteReminders;
+use jarvis_store::settings::Settings;
+use jarvis_tools::SystemActions;
 use jarvis_tools::weather::{WTTR_URL, Wttr};
-use jarvis_tools::{ActionSettings, SystemActions};
 use jarvis_tts::OsVoice;
 
 /// How often the assistant is told time passed, so reminders go off and
 /// idle conversations end.
 const TICK: Duration = Duration::from_secs(1);
-
-/// The city setting for weather. There is no settings file yet, so it is
-/// read from this environment variable; unset means wttr.in's IP location.
-pub const CITY_ENV: &str = "JARVIS_CITY";
-
-/// Overrides the notes folder (`Documents/Jarvis Notes`) until settings land.
-pub const NOTES_DIR_ENV: &str = "JARVIS_NOTES_DIR";
 
 /// Handle to the assistant thread.
 pub struct Engine {
@@ -59,15 +53,16 @@ impl Engine {
                         Box::new(Silent)
                     }
                 };
+                let settings = load_settings();
                 let mut assistant = Assistant::new(Ports {
-                    actions: Box::new(system_actions()),
+                    actions: Box::new(SystemActions::new(settings.actions.clone())),
                     chat: Box::new(OpenAiChat::gemini(gemini_key)),
                     speaker,
-                    store: open_store(),
+                    store: open_store(settings.notes_dir.clone()),
                     clock: Box::new(SystemClock),
                     reminders: open_reminders(),
                     notifier: Box::new(DesktopNotifier),
-                    weather: Box::new(Wttr::new(WTTR_URL, std::env::var(CITY_ENV).ok())),
+                    weather: Box::new(Wttr::new(WTTR_URL, settings.city.clone())),
                 });
                 for input in inbox {
                     assistant.handle(input, &mut |output| {
@@ -92,20 +87,17 @@ impl Engine {
     }
 }
 
-/// The computer actions, configured by `actions.json` in the data folder.
-/// The file is written with the defaults on first run so it can be edited.
-fn system_actions() -> SystemActions {
-    let Some(path) = jarvis_store::data_dir().map(|dir| dir.join("actions.json")) else {
-        log::warn!("no data folder on this system; using default action settings");
-        return SystemActions::new(ActionSettings::default());
+/// The settings file in the data folder, with the `JARVIS_CITY` and
+/// `JARVIS_NOTES_DIR` environment variables on top.
+fn load_settings() -> Settings {
+    let settings = match jarvis_store::data_dir() {
+        Some(dir) => Settings::load(&dir),
+        None => {
+            log::warn!("no data folder on this system; using default settings");
+            Settings::default()
+        }
     };
-    let settings = ActionSettings::load(&path);
-    if !path.exists()
-        && let Err(err) = settings.save(&path)
-    {
-        log::warn!("cannot write {}: {err}", path.display());
-    }
-    SystemActions::new(settings)
+    settings.with_env_overrides()
 }
 
 /// Reminders in the app database, or only in memory if it cannot be opened.
@@ -155,17 +147,11 @@ impl Speaker for Silent {
     fn speak(&mut self, _: &str) {}
 }
 
-fn notes_dir() -> Option<PathBuf> {
-    std::env::var_os(NOTES_DIR_ENV)
-        .filter(|dir| !dir.is_empty())
-        .map(PathBuf::from)
-        .or_else(default_notes_dir)
-}
-
 /// The SQLite history and notes store, or one that keeps nothing if the
 /// data folder can't be used (Jarvis still answers, it just forgets).
-fn open_store() -> Box<dyn Store> {
-    let (Some(db), Some(notes)) = (jarvis_store::database_path(), notes_dir()) else {
+fn open_store(notes_dir: Option<PathBuf>) -> Box<dyn Store> {
+    let notes_dir = notes_dir.or_else(default_notes_dir);
+    let (Some(db), Some(notes)) = (jarvis_store::database_path(), notes_dir) else {
         log::warn!("no data or documents folder; history and notes are off");
         return Box::new(NoHistory);
     };

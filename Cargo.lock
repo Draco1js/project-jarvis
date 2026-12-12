@@ -3804,6 +3804,8 @@ dependencies = [
  "log",
  "regex",
  "rusqlite",
+ "serde",
+ "serde_json",
  "tempfile",
 ]
 
@@ -3818,10 +3820,10 @@ dependencies = [
  "chrono",
  "dirs 6.0.0",
  "jarvis-core",
+ "jarvis-store",
  "log",
  "mockito",
  "open",
- "serde",
  "serde_json",
  "tempfile",
  "ureq",

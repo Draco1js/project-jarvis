@@ -5,7 +5,6 @@
 pub mod apps;
 pub mod browser;
 pub mod files;
-pub mod settings;
 pub mod volume;
 pub mod weather;
 
@@ -28,7 +27,7 @@ use std::time::{Duration, Instant};
 
 use jarvis_core::{Action, Actions, App, Bang, Browser, Folder};
 
-pub use settings::ActionSettings;
+pub use jarvis_store::settings::ActionSettings;
 
 const APP_INDEX_MAX_AGE: Duration = Duration::from_secs(60);
 
